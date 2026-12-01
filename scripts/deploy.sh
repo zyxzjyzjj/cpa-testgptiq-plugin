@@ -27,9 +27,9 @@ if [ -n "${CPA_SSH_CONFIG:-}" ]; then ssh_options+=(-F "$CPA_SSH_CONFIG"); fi
 
 echo "==> Installing on the CPA server"
 scp "${ssh_options[@]}" -q "$artifact" "$CPA_SSH_HOST:$CPA_REMOTE_PLUGIN_DIR/.$id.upload"
-ssh "${ssh_options[@]}" "$CPA_SSH_HOST" bash -s -- "$CPA_REMOTE_PLUGIN_DIR" "$backups" "$id" "$target" "$sum" "$stamp" "$CPA_REMOTE_COMPOSE_FILE" "$service" <<'EOF'
+ssh "${ssh_options[@]}" "$CPA_SSH_HOST" bash -s -- "$CPA_REMOTE_PLUGIN_DIR" "$backups" "$id" "$target" "$sum" "$stamp" "$CPA_REMOTE_COMPOSE_FILE" "$service" "${CPA_REMOTE_RECREATE:-0}" <<'EOF'
 set -euo pipefail
-dir=$1 backups=$2 id=$3 target=$4 sum=$5 stamp=$6 compose=$7 service=$8
+dir=$1 backups=$2 id=$3 target=$4 sum=$5 stamp=$6 compose=$7 service=$8 recreate=$9
 echo "$sum  $dir/.$id.upload" | sha256sum -c --quiet -
 # Pin updates remain an explicit pre-deployment step, before replacing a library.
 mkdir -p "$backups"
@@ -39,7 +39,7 @@ for file in "$dir/$id"-v*.so; do
   echo "backup plugin-backups/${file##*/}.$stamp"
 done
 mv "$dir/.$id.upload" "$dir/$target"
-if [ "${CPA_REMOTE_RECREATE:-0}" = 1 ]; then
+if [ "$recreate" = 1 ]; then
   docker compose -f "$compose" up -d --no-deps "$service"
 else
   docker compose -f "$compose" restart "$service"
