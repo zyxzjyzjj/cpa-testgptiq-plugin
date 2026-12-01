@@ -1,0 +1,76 @@
+name: Complete release from verified artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag
+        required: true
+        type: string
+      run_id:
+        description: Release run whose Test job and four other platform builds passed
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  complete:
+    name: Build macOS ARM64 and publish verified packages
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      PREVIOUS_RUN: ${{ inputs.run_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Verify version and previous checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]]
+          [[ "$PREVIOUS_RUN" =~ ^[0-9]+$ ]]
+          grep -q "pluginVersion *= \"${RELEASE_TAG#v}\"" internal/plugin/plugin.go
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIOUS_RUN/jobs" > previous-jobs.json
+          for name in 'Test' 'Build linux-amd64' 'Build linux-arm64' 'Build darwin-amd64' 'Build windows-amd64'; do
+            jq -e --arg name "$name" '.jobs[] | select(.name == $name and .conclusion == "success")' previous-jobs.json >/dev/null
+          done
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Cross-compile macOS ARM64 with the Apple SDK
+        shell: bash
+        env:
+          GOOS: darwin
+          GOARCH: arm64
+          CGO_ENABLED: "1"
+          CC: clang -arch arm64
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags="-s -w" -tags cshared -buildmode=c-shared -o dist/cpa-codex-candy-eval.dylib ./cmd/cpa-codex-candy-eval
+          file dist/cpa-codex-candy-eval.dylib | grep 'Mach-O 64-bit dynamically linked shared library arm64'
+      - uses: actions/download-artifact@v7
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: assets
+          merge-multiple: true
+      - name: Package ARM64 and checksum every package
+        shell: bash
+        run: |
+          name="cpa-codex-candy-eval_${RELEASE_TAG#v}_darwin_arm64"
+          tar -czf "assets/$name.tar.gz" -C dist cpa-codex-candy-eval.dylib
+          zip -j "assets/$name.zip" dist/cpa-codex-candy-eval.dylib
+          test "$(find assets -type f | wc -l | tr -d ' ')" = 9
+          cd assets
+          shasum -a 256 *.zip *.tar.gz > checksums.txt
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          files: assets/*
+          generate_release_notes: true
