@@ -14,6 +14,7 @@ type progress struct {
 	Done       int    `json:"done"`
 	Total      int    `json:"total"`
 	Cancelling bool   `json:"cancelling,omitempty"`
+	Scheduled  bool   `json:"scheduled,omitempty"`
 	cancel     context.CancelFunc
 }
 

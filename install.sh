@@ -2,7 +2,7 @@
 # Install the latest release into ./plugins/<os>/<arch>. Run it in the CLIProxyAPI working directory.
 set -eu
 
-repo="haowang02/cpa-plugin-codex-candy-eval"
+repo="zyxzjyzjj/cpa-testgptiq-plugin"
 name="cpa-codex-candy-eval"
 
 fail() {

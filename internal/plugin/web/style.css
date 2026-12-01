@@ -399,3 +399,19 @@ dialog::backdrop { background: rgb(0 0 0 / 35%); }
   .spin, #refresh[aria-busy="true"] .icon { animation: none; }
   .page-navigation button, .mark-hit, .copy-btn, .chev, .credential .name, .switch > input, .switch > input::before { transition: none; }
 }
+/* Scheduled inspection uses the existing controls and host theme. */
+.schedule-card { padding: 18px; margin: 16px 0; }
+.schedule-card > summary { cursor: pointer; font-weight: 600; }
+.schedule-card > summary span { margin-left: 12px; font-weight: 400; }
+.schedule-card p { margin: 12px 0; line-height: 1.6; }
+.schedule-options { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; }
+.schedule-options label { display: flex; gap: 6px; align-items: center; }
+.schedule-options input { width: auto; }
+.schedule-fields { padding: 14px 0; }
+.schedule-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.schedule-scopes textarea { width: 100%; padding: 8px; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+#schedule-history { overflow-x: auto; }
+.schedule-history { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+.schedule-history th, .schedule-history td { padding: 8px; text-align: left; border-bottom: 1px solid var(--border); }
+.schedule-history td:first-child { white-space: nowrap; }
+.masked .schedule-history .private { filter: blur(5px); user-select: none; }

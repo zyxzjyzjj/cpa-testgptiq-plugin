@@ -11,6 +11,9 @@ import (
 	"sync"
 )
 
+// Bound upstream streams across every test and account, including scheduled work.
+var modelSlots = make(chan struct{}, 8)
+
 // executeResponse sends a Responses request through CPA on the selected credential.
 func executeResponse(ctx context.Context, auth credential, model string, body any, headers http.Header) (result responseBody, err error) {
 	defer func() {
@@ -20,6 +23,18 @@ func executeResponse(ctx context.Context, auth credential, model string, body an
 	}()
 	if strings.TrimSpace(auth.ID) == "" || strings.TrimSpace(auth.Provider) == "" {
 		return result, fmt.Errorf("缺少凭证 ID 或提供商，无法指定凭证")
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	select {
+	case modelSlots <- struct{}{}:
+		defer func() { <-modelSlots }()
+	case <-ctx.Done():
+		return result, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
 	}
 	// Keep <, > and & literal, as Codex sends them.
 	var request bytes.Buffer
@@ -93,7 +108,52 @@ func (r responseBody) tokenUsage() usage {
 
 // readResponseStream reads a Responses event stream to its end and returns the final response.
 func readResponseStream(id string) (out responseBody, err error) {
-	var events []byte
+	// Parse and discard deltas as they arrive. Keep only one bounded line and final output items.
+	const maxResponseBytes = 8 << 20
+	var pending []byte
+	var items []responseItem
+	final, itemBytes := false, 0
+	parse := func(line []byte) error {
+		data, ok := bytes.CutPrefix(bytes.TrimSpace(line), []byte("data:"))
+		if !ok {
+			return nil
+		}
+		var event struct {
+			Type     string          `json:"type"`
+			Response json.RawMessage `json:"response"`
+			Item     json.RawMessage `json:"item"`
+		}
+		if json.Unmarshal(data, &event) != nil {
+			return nil
+		}
+		switch event.Type {
+		case "response.output_item.done":
+			itemBytes += len(event.Item)
+			if itemBytes > maxResponseBytes {
+				return fmt.Errorf("模型输出超过 8 MiB，已中断请求")
+			}
+			var item responseItem
+			if json.Unmarshal(event.Item, &item) == nil {
+				items = append(items, item)
+			}
+		case "response.completed", "response.incomplete", "response.failed":
+			if raw := bytes.TrimSpace(event.Response); len(raw) == 0 || raw[0] != '{' {
+				return fmt.Errorf("模型返回了无效的完成事件")
+			}
+			if err := json.Unmarshal(event.Response, &out); err != nil {
+				return fmt.Errorf("解析模型响应失败：%w", err)
+			}
+			status := strings.TrimPrefix(event.Type, "response.")
+			if out.Status != "" && out.Status != status {
+				return fmt.Errorf("模型完成事件与响应状态不一致")
+			}
+			out.Status = status
+			final = true
+		case "error":
+			return fmt.Errorf("模型返回错误：%s", bytes.TrimSpace(data))
+		}
+		return nil
+	}
 	for done := false; !done; {
 		raw, err := hostCall("host.model.stream_read", map[string]any{"stream_id": id})
 		if err != nil {
@@ -110,49 +170,31 @@ func readResponseStream(id string) (out responseBody, err error) {
 		if chunk.Error != "" {
 			return out, fmt.Errorf("模型响应流中断：%s", chunk.Error)
 		}
-		// A chunk may end mid-line, or start the next field without a line break.
-		if len(events) > 0 && !bytes.HasSuffix(events, []byte("\n")) && startsSSEField(chunk.Payload) {
-			events = append(events, '\n')
+		if len(pending) > 0 && startsSSEField(chunk.Payload) {
+			if err := parse(pending); err != nil {
+				return out, err
+			}
+			pending = pending[:0]
 		}
-		events = append(events, chunk.Payload...)
+		for payload := chunk.Payload; len(payload) > 0; {
+			line, rest, complete := bytes.Cut(payload, []byte("\n"))
+			if len(pending)+len(line) > maxResponseBytes {
+				return out, fmt.Errorf("模型响应事件超过 8 MiB，已中断请求")
+			}
+			pending = append(pending, line...)
+			if complete {
+				if err := parse(pending); err != nil {
+					return out, err
+				}
+				pending = pending[:0]
+			}
+			payload = rest
+		}
 		done = chunk.Done
 	}
-	var items []responseItem
-	final := false
-	for _, line := range bytes.Split(events, []byte("\n")) {
-		data, ok := bytes.CutPrefix(bytes.TrimSpace(line), []byte("data:"))
-		if !ok {
-			continue
-		}
-		var event struct {
-			Type     string          `json:"type"`
-			Response json.RawMessage `json:"response"`
-			Item     json.RawMessage `json:"item"`
-		}
-		if json.Unmarshal(data, &event) != nil {
-			continue
-		}
-		switch event.Type {
-		case "response.output_item.done":
-			var item responseItem
-			if json.Unmarshal(event.Item, &item) == nil {
-				items = append(items, item)
-			}
-		case "response.completed", "response.incomplete", "response.failed":
-			if raw := bytes.TrimSpace(event.Response); len(raw) == 0 || raw[0] != '{' {
-				return out, fmt.Errorf("模型返回了无效的完成事件")
-			}
-			if err := json.Unmarshal(event.Response, &out); err != nil {
-				return out, fmt.Errorf("解析模型响应失败：%w", err)
-			}
-			status := strings.TrimPrefix(event.Type, "response.")
-			if out.Status != "" && out.Status != status {
-				return out, fmt.Errorf("模型完成事件与响应状态不一致")
-			}
-			out.Status = status
-			final = true
-		case "error":
-			return out, fmt.Errorf("模型返回错误：%s", bytes.TrimSpace(data))
+	if len(pending) > 0 {
+		if err := parse(pending); err != nil {
+			return out, err
 		}
 	}
 	if !final {

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "plugins": [
+    {
+      "id": "cpa-codex-candy-eval",
+      "name": "Codex 降智测试 · 定时巡检版",
+      "description": "Codex evaluation with configurable background inspections, confirmed-failure account disabling, bounded concurrency and an audit trail.",
+      "author": "zyxzjyzjj / haowang02",
+      "version": "0.5.0",
+      "repository": "https://github.com/zyxzjyzjj/cpa-testgptiq-plugin",
+      "homepage": "https://github.com/zyxzjyzjj/cpa-testgptiq-plugin",
+      "license": "MIT",
+      "tags": ["Management", "Codex", "Evaluation", "Scheduling"],
+      "locales": {
+        "zh-CN": {
+          "name": "Codex 降智测试 · 定时巡检版",
+          "description": "在页面自定义巡检间隔、模型、推理强度、账号范围与答错确认次数；确认失败后自动停用账号，并保留巡检记录。"
+        }
+      }
+    }
+  ]
+}

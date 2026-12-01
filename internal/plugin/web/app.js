@@ -52,6 +52,7 @@ async function api(path, { method = "GET", body, apiKey, signal } = {}) {
 function fillModels() {
   const ids = [...new Set(catalogCache.models?.ids || [])].sort(compareModels);
   const unsuffixed = ids.filter((id) => !/[()]/.test(id));
+  $("schedule-models").innerHTML = ids.map((id) => `<option value="${esc(id)}"></option>`).join("");
   for (const [id, models] of [["candy-model", ids], ["fingerprint-model", unsuffixed], ["pelican-model", ids], ["siwc-model", unsuffixed]]) {
     fillSelect(id, models, $(id).value || preference(id, DEFAULT_MODEL), DEFAULT_MODEL);
   }
@@ -126,6 +127,7 @@ function renderPageActions() {
 
 function render() {
   renderPageActions();
+  renderSchedule();
   setNotice("storage-error", storageError);
   renderCredentialFilters();
   renderCandy();
@@ -170,6 +172,7 @@ async function load({ refresh = false } = {}) {
     credentials = stateCredentials(data);
     pruneCredentialCatalog();
     storageError = data.storage_error || "";
+    applySchedule(data.schedule);
     loadError = "";
     setNotice("load-error", "");
     const ids = new Set(credentials.map((a) => a.id));
@@ -194,7 +197,7 @@ async function load({ refresh = false } = {}) {
     if (loadController === controller) {
       loadController = null;
       render();
-      pollTimer = setTimeout(load, credentials.some(credentialBusy) ? 2500 : 20000);
+      pollTimer = setTimeout(load, credentials.some(credentialBusy) || scheduleView?.running ? 2500 : 20000);
     }
   }
 }
@@ -240,6 +243,10 @@ function showLogin(message) {
   }
   resetCatalogCache();
   credentials = [];
+  scheduleView = null;
+  scheduleDirty = false;
+  $("schedule-history").innerHTML = "";
+  $("schedule-save").disabled = $("schedule-run").disabled = true;
   loadError = storageError = "";
   for (const collection of [candySelected, fingerprintSelected, pelicanSelected, siwcSelected, candyExpanded, fingerprintExpanded, pelicanExpanded, siwcExpanded, candyAnswersExpanded, pelicanPages]) collection.clear();
   for (const id of notices.keys()) setNotice(id, "");
@@ -301,6 +308,7 @@ initializeCandy();
 initializeSIWC();
 initializeFingerprint();
 initializePelican();
+initializeSchedule();
 document.querySelectorAll("[data-icon]").forEach((el) => { el.outerHTML = icon(el.dataset.icon, el.dataset.class); });
 
 for (const id of ["flash", "load-error", "catalog-error", "storage-error"]) {

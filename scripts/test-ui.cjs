@@ -44,7 +44,7 @@ const context = vm.createContext({
     setItem(key, value) { if (storageBlocked) throw new Error('Storage unavailable'); storageWrites++; browserStorage.set(key, value); },
   },
 });
-let source = ['vendor/markdown-it.min.js', 'vendor/markdown-it-cjk-friendly.min.js', 'vendor/texmath.js', 'vendor/temml.min.js', 'storage.js', 'host.js', 'providers.js', 'credentials.js', 'catalog.js', 'components.js', 'candy.js', 'siwc.js', 'fingerprint.js', 'pelican.js', 'app.js']
+let source = ['vendor/markdown-it.min.js', 'vendor/markdown-it-cjk-friendly.min.js', 'vendor/texmath.js', 'vendor/temml.min.js', 'storage.js', 'host.js', 'providers.js', 'credentials.js', 'catalog.js', 'components.js', 'candy.js', 'siwc.js', 'fingerprint.js', 'pelican.js', 'schedule.js', 'app.js']
   .map(file => webFile(file).split('// Events and initialization.')[0]).join('\n');
 source = source.replace('/*FINGERPRINT_CONFIG*/{}', JSON.stringify({requests:3,aliases:{'gpt-6.1-sol':'gpt-6-astra'}}));
 source = source.replace('/*PELICAN_VARIANTS*/[]', JSON.stringify([{id:'original',label:'原版',prompt:'p'},{id:'all-in-one',label:'多合一版',prompt:'q'}]));
@@ -616,6 +616,31 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   assert.equal(element('app').hidden, true);
   assert.equal(element('login-error').textContent, 'Expired');
   assert.equal(element('login-form').hidden, false, 'an expired management key returns to manual login');
+  run(`initializeSchedule()`);
+  const scheduledState = {
+    config: {enabled:true,interval_minutes:120,model:'test-model',effort:'high',include:['a*'],exclude:['b*'],skip_free:false,disable_on_failure:true,failure_threshold:3,concurrency:2,request_timeout_seconds:180},
+    running:false,next_run:'2026-12-01T06:00:00Z',last_finished:'0001-01-01T00:00:00Z',storage_error:'',
+    events:[{time:'2026-12-01T05:00:00Z',name:'<script>account</script>',status:'disabled',message:'<unsafe>'}]
+  };
+  run(`applySchedule(${JSON.stringify(scheduledState)})`);
+  assert.equal(element('schedule-interval_minutes').value, 120);
+  assert.equal(element('schedule-enabled').checked, true);
+  assert(!element('schedule-history').innerHTML.includes('<script>'), 'audit history must escape account names');
+  assert(element('schedule-history').innerHTML.includes('&lt;unsafe&gt;'));
+  element('schedule-interval_minutes').value = '45';
+  element('schedule-form').listeners.input();
+  run(`applySchedule(${JSON.stringify(scheduledState)})`);
+  assert.equal(element('schedule-interval_minutes').value, '45', 'polling must preserve unsaved settings');
+  assert.equal(element('schedule-run').disabled, true, 'manual inspection uses saved settings only');
+  assert.equal(run(`readScheduleForm().interval_minutes`), 45);
+  run(`applySchedule(${JSON.stringify(scheduledState)}, true)`);
+  assert.equal(element('schedule-interval_minutes').value, 120);
+  assert.equal(run(`scheduleDirty`), false);
+  run(`scheduleView.running = true; renderSchedule()`);
+  assert.equal(element('schedule-run').disabled, true, 'a running inspection cannot overlap');
+  run(`showLogin('Expired')`);
+  assert.equal(run(`scheduleView`), null);
+  assert.equal(element('schedule-history').innerHTML, '', 'audit history must reset at logout');
   assert(!element('fingerprint-rows').innerHTML.includes('data-fingerprint-run'));
-  console.log('UI checks passed: identities, filters, plans, enable switches, catalog recovery, fingerprint detection results and controls, refresh, panel authentication and themes, login reset, notices, metrics.');
+  console.log('UI checks passed: identities, filters, plans, enable switches, catalog recovery, fingerprint detection, refresh, authentication, themes, notices, metrics, scheduled inspection settings and audit history.');
 })().catch(err => { console.error(err); process.exitCode = 1; });

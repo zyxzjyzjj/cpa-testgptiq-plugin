@@ -12,6 +12,16 @@
 
 ## 安装
 
+本仓库是基于 haowang02 版本维护的定时巡检版。v0.5.0 支持在页面自定义定时测试，并在确认答错后自动停用该账号。
+
+第三方商店地址：
+
+```text
+https://raw.githubusercontent.com/zyxzjyzjj/cpa-testgptiq-plugin/main/registry.json
+```
+
+在 CPA 插件商店添加上述来源，选择该来源中的「Codex 降智测试 · 定时巡检版」安装。与原插件使用相同 ID，升级时保留历史记录，不能同时加载两份库。详见[内置定时巡检说明](docs/scheduled-inspection.md)。
+
 ### CPA 版本要求
 
 最低要求 CPA [v7.3.3](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v7.3.3)。
@@ -25,16 +35,16 @@ CPA 管理面板（CPAMC、CPAMP 或 [Oh My CPA](https://github.com/WizisCool/oh
 进入 CPA 工作目录，执行对应的安装命令。macOS 和 Linux：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/haowang02/cpa-plugin-codex-candy-eval/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/zyxzjyzjj/cpa-testgptiq-plugin/main/install.sh | sh
 ```
 
 Windows 请先停止 CPA，再在 PowerShell 中运行：
 
 ```powershell
-irm https://raw.githubusercontent.com/haowang02/cpa-plugin-codex-candy-eval/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/zyxzjyzjj/cpa-testgptiq-plugin/main/install.ps1 | iex
 ```
 
-也可以从 [Releases](https://github.com/haowang02/cpa-plugin-codex-candy-eval/releases/latest) 下载对应平台的压缩包，解压后将插件文件重命名为 `cpa-codex-candy-eval-v<版本号>.<扩展名>`，放入对应的 `plugins/<系统>/<架构>/` 目录。
+也可以从 [Releases](https://github.com/zyxzjyzjj/cpa-testgptiq-plugin/releases/latest) 下载对应平台的压缩包，解压后将插件文件重命名为 `cpa-codex-candy-eval-v<版本号>.<扩展名>`，放入对应的 `plugins/<系统>/<架构>/` 目录。
 
 在 CPA 的 `config.yaml` 中启用插件：
 
@@ -85,6 +95,10 @@ plugins:
 - SIWC 检测仅请求一次；其他测试遇到请求失败或无效回答时最多尝试 3 次。凭证冷却、额度用尽及糖果题答错不重试。耗时和 Token 包含所有重试；CPA 自身的重试由其配置决定。
 
 ### 定时巡检
+
+推荐使用插件页面上的「定时巡检与自动停用」：配置间隔、模型、推理强度、账号范围、并发、超时及连续答错次数，点击「保存设置」即可。后台独立运行，重启后恢复配置；确认答错可自动停用账号，网络和额度异常不会触发停用。详见[内置定时巡检](docs/scheduled-inspection.md)。
+
+以下为保留的外置 priority 巡检方案：
 
 巡检脚本定时用糖果题测试账号，默认跳过 Free 订阅。每个账号先测一次，状态变化须经两次复测确认；降智账号恢复前的复测等待 240 秒。开启自动调整后，脚本改变 priority，并通过 ntfy 或 Bark 通知恢复或降智。部署方法见 [定时糖果巡检](docs/inspection.md)。
 

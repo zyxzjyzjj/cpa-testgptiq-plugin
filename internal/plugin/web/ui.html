@@ -37,6 +37,34 @@
         </div>
       </div>
       <div id="notifications"></div>
+      <details class="card schedule-card" open>
+        <summary>定时巡检与自动停用 <span id="schedule-status" class="muted">正在读取设置…</span></summary>
+        <p>后台定时执行糖果题；仅对本轮连续答错达到确认次数的 Codex 认证文件停用账号。网络错误、超时、限流和额度不足只记录异常；已停用账号须人工重新启用。</p>
+        <form id="schedule-form">
+          <div class="schedule-options">
+            <label><input id="schedule-enabled" type="checkbox"> 启用定时巡检</label>
+            <label><input id="schedule-disable_on_failure" type="checkbox"> 确认答错后自动停用</label>
+            <label><input id="schedule-skip_free" type="checkbox"> 跳过 Free 账号</label>
+          </div>
+          <div class="toolbar schedule-fields">
+            <label class="field"><span class="field-label">间隔（分钟）</span><input id="schedule-interval_minutes" type="number" min="5" max="10080" step="1" required></label>
+            <label class="field"><span class="field-label">测试模型</span><input id="schedule-model" type="text" list="schedule-models" maxlength="200" required><datalist id="schedule-models"></datalist></label>
+            <label class="field"><span class="field-label">推理强度</span><span class="native-select"><select id="schedule-effort"></select></span></label>
+            <label class="field"><span class="field-label">连续答错次数</span><input id="schedule-failure_threshold" type="number" min="1" max="5" step="1" required></label>
+            <label class="field"><span class="field-label">账号并发数</span><input id="schedule-concurrency" type="number" min="1" max="8" step="1" required></label>
+            <label class="field"><span class="field-label">每次测试超时（秒）</span><input id="schedule-request_timeout_seconds" type="number" min="30" max="600" step="1" required></label>
+          </div>
+          <div class="schedule-scopes">
+            <label class="field"><span class="field-label">包含账号（每行一个名称或邮箱，支持 * 和 ?，留空为全部）</span><textarea id="schedule-include" rows="2" spellcheck="false"></textarea></label>
+            <label class="field"><span class="field-label">排除账号（每行一个，排除规则优先）</span><textarea id="schedule-exclude" rows="2" spellcheck="false"></textarea></label>
+          </div>
+          <p class="muted">每个账号先测一次，仅答错才继续确认；会消耗账号额度。测试采用与手动糖果题相同的判定规则，结果是参考信号。</p>
+          <div class="schedule-options"><button id="schedule-save" class="btn" type="submit" disabled>保存设置</button><button id="schedule-run" class="btn ghost" type="button" disabled>立即巡检（使用已保存设置）</button></div>
+        </form>
+        <p id="schedule-next" class="muted" aria-live="polite"></p>
+        <p id="schedule-error" class="error" role="alert" hidden></p>
+        <details><summary>最近巡检记录</summary><div id="schedule-history"></div></details>
+      </details>
       <section id="candy-panel" role="tabpanel" aria-labelledby="tab-candy">
         <div class="panel-intro">
           <p>让模型解一道糖果题，答出 <b class="mono">21</b> 即为正确。</p>
@@ -139,7 +167,7 @@
     <div id="tip" class="tip" role="tooltip" hidden></div>
   </main>
   <footer class="page-footer">
-    <span>© 2026 <a href="https://github.com/haowang02/cpa-plugin-codex-candy-eval" target="_blank" rel="noopener noreferrer">CPA Codex Candy Eval</a></span>
+    <span>© 2026 <a href="https://github.com/zyxzjyzjj/cpa-testgptiq-plugin" target="_blank" rel="noopener noreferrer">CPA Codex Candy Eval · 定时巡检版</a></span>
     <span>&thinsp;·&thinsp;<a href="https://github.com/haowang02/cpa-plugin-codex-candy-eval/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a></span>
     <span>&thinsp;·&thinsp;版本 v<!--PLUGIN_VERSION--></span>
   </footer>
@@ -158,6 +186,7 @@
   <script>/*SIWC_SCRIPT*/</script>
   <script>/*FINGERPRINT_SCRIPT*/</script>
   <script>/*PELICAN_SCRIPT*/</script>
+  <script>/*SCHEDULE_SCRIPT*/</script>
   <script>/*APP_SCRIPT*/</script>
 </body>
 </html>

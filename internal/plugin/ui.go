@@ -66,6 +66,9 @@ var fingerprintScript string
 //go:embed web/pelican.js
 var pelicanScript string
 
+//go:embed web/schedule.js
+var scheduleScript string
+
 var uiHTML = func() []byte {
 	config, _ := json.Marshal(map[string]any{"requests": fingerprint.ChallengeCount, "aliases": fingerprintAliases})
 	fingerprintUI := strings.Replace(fingerprintScript, `/*FINGERPRINT_CONFIG*/{}`, string(config), 1)
@@ -90,6 +93,7 @@ var uiHTML = func() []byte {
 		"/*SIWC_SCRIPT*/", siwcScript,
 		"/*FINGERPRINT_SCRIPT*/", fingerprintUI,
 		"/*PELICAN_SCRIPT*/", pelican,
+		"/*SCHEDULE_SCRIPT*/", scheduleScript,
 		"/*APP_SCRIPT*/", appScript,
 	).Replace(uiTemplate))
 }()

@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-$repo = "haowang02/cpa-plugin-codex-candy-eval"
+$repo = "zyxzjyzjj/cpa-testgptiq-plugin"
 $name = "cpa-codex-candy-eval"
 
 if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") {

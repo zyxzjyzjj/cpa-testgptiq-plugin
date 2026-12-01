@@ -24,13 +24,20 @@ func setupTest(t *testing.T) {
 	previousLoadError, previousStorageError := stateLoadError, storageError
 	previousRecords, previousRunning, previousInspections := records, running, inspections
 	previousRunCtx, previousStopRuns, previousRetryDelay := runCtx, stopRuns, retryDelay
+	previousSchedule, previousScheduleLoaded := schedule, scheduleLoaded
+	previousScheduleLoadError, previousScheduleStorageError := scheduleLoadError, scheduleStorageError
+	previousScheduleGeneration, previousScheduleWake := scheduleGeneration, scheduleWake
 	t.Cleanup(func() {
-		tasks.Wait()
+		Quiesce()
 		configuredCredentials = previousCredentials
 		hostCall, statePath, loaded = previousHost, previousPath, previousLoaded
 		stateLoadError, storageError = previousLoadError, previousStorageError
 		records, running, inspections = previousRecords, previousRunning, previousInspections
 		runCtx, stopRuns, retryDelay = previousRunCtx, previousStopRuns, previousRetryDelay
+		schedule, scheduleLoaded = previousSchedule, previousScheduleLoaded
+		scheduleLoadError, scheduleStorageError = previousScheduleLoadError, previousScheduleStorageError
+		scheduleGeneration, scheduleWake = previousScheduleGeneration, previousScheduleWake
+		scheduleActive, scheduleLoopRunning, scheduleCancel = false, false, nil
 	})
 	configuredCredentials = map[string]credential{}
 	statePath, loaded = filepath.Join(t.TempDir(), "state.json"), false
@@ -38,6 +45,10 @@ func setupTest(t *testing.T) {
 	records, running, inspections = emptyState(), map[string]*progress{}, map[string]inspection{}
 	runCtx, stopRuns = context.WithCancel(context.Background())
 	retryDelay = time.Millisecond
+	schedule, scheduleLoaded = defaultSchedule(), false
+	scheduleLoadError, scheduleStorageError = nil, ""
+	scheduleGeneration, scheduleWake = 0, make(chan struct{}, 1)
+	scheduleActive, scheduleLoopRunning, scheduleCancel = false, false, nil
 	hostCall = func(method string, _ any) (json.RawMessage, error) {
 		t.Errorf("unexpected host call: %s", method)
 		return nil, fmt.Errorf("unexpected host call: %s", method)

@@ -14,7 +14,7 @@ import (
 
 const (
 	pluginID      = "cpa-codex-candy-eval"
-	pluginVersion = "0.4.7"
+	pluginVersion = "0.5.0"
 	ABIVersion    = 1
 	// rpcSchemaVersion is the version of CPA's plugin RPC contract, not of the state file.
 	rpcSchemaVersion = 6
@@ -75,14 +75,16 @@ func HandleMethod(method string, request []byte) (response []byte) {
 		if runCtx.Err() != nil {
 			runCtx, stopRuns = context.WithCancel(context.Background())
 		}
+		loadScheduleLocked()
+		ensureScheduleLoopLocked()
 		mu.Unlock()
 		return okEnvelope(map[string]any{
 			"schema_version": rpcSchemaVersion,
 			"metadata": map[string]any{
 				"Name":             pluginID,
 				"Version":          pluginVersion,
-				"Author":           "haowang02",
-				"GitHubRepository": "https://github.com/haowang02/cpa-plugin-codex-candy-eval",
+				"Author":           "zyxzjyzjj / haowang02",
+				"GitHubRepository": "https://github.com/zyxzjyzjj/cpa-testgptiq-plugin",
 				"Logo":             "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(logoSVG)),
 				"ConfigFields":     []any{},
 			},
@@ -128,6 +130,9 @@ var routes = func() []route {
 		return func(managementRequest) managementResponse { return clearRecordsResponse(test) }
 	}
 	return []route{
+		{http.MethodGet, "/schedule", "View scheduled inspection settings and audit history", func(managementRequest) managementResponse { return scheduleResponse() }},
+		{http.MethodPut, "/schedule", "Save scheduled inspection settings", withBody(scheduleSettingsResponse)},
+		{http.MethodPost, "/schedule/run", "Run a scheduled inspection now", func(managementRequest) managementResponse { return scheduleRunResponse() }},
 		{http.MethodPost, "/credentials/sync", "Sync configured credential identities", withBody(syncCredentialsResponse)},
 		{http.MethodGet, "/state", "View credentials with their test records", func(managementRequest) managementResponse { return stateResponse() }},
 		{http.MethodPost, "/cancel", "Stop the tests running on credentials", withBody(cancelResponse)},
@@ -203,7 +208,8 @@ func stateResponse() managementResponse {
 			SIWC:         append([]siwcRecord{}, records.SIWC[auth.ID]...),
 		}
 	}
-	return jsonResponse(http.StatusOK, map[string]any{"credentials": views, "storage_error": storageError})
+	loadScheduleLocked()
+	return jsonResponse(http.StatusOK, map[string]any{"credentials": views, "storage_error": storageError, "schedule": json.RawMessage(scheduleResponseLocked().Body)})
 }
 
 func summaries[T interface{ summary() T }](list []T) []T {
