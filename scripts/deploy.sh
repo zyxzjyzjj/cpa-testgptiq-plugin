@@ -24,9 +24,14 @@ sum=$(sha256sum "$artifact" | cut -d' ' -f1)
 echo "sha256 $sum"
 ssh_options=()
 if [ -n "${CPA_SSH_CONFIG:-}" ]; then ssh_options+=(-F "$CPA_SSH_CONFIG"); fi
+scp_options=("${ssh_options[@]}")
+if [ -n "${CPA_SSH_PORT:-}" ]; then
+  ssh_options+=(-p "$CPA_SSH_PORT")
+  scp_options+=(-P "$CPA_SSH_PORT")
+fi
 
 echo "==> Installing on the CPA server"
-scp "${ssh_options[@]}" -q "$artifact" "$CPA_SSH_HOST:$CPA_REMOTE_PLUGIN_DIR/.$id.upload"
+scp "${scp_options[@]}" -q "$artifact" "$CPA_SSH_HOST:$CPA_REMOTE_PLUGIN_DIR/.$id.upload"
 ssh "${ssh_options[@]}" "$CPA_SSH_HOST" bash -s -- "$CPA_REMOTE_PLUGIN_DIR" "$backups" "$id" "$target" "$sum" "$stamp" "$CPA_REMOTE_COMPOSE_FILE" "$service" "${CPA_REMOTE_RECREATE:-0}" <<'EOF'
 set -euo pipefail
 dir=$1 backups=$2 id=$3 target=$4 sum=$5 stamp=$6 compose=$7 service=$8 recreate=$9
